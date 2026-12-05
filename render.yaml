@@ -2,7 +2,7 @@ services:
   - type: web
     name: empresa-comercial-web
     runtime: docker
-    plan: free
+    plan: starter
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /salud
@@ -17,6 +17,10 @@ services:
         value: "0"
       - key: PORTAL_SESSION_SECRET
         generateValue: true
+      # Por defecto se conserva la barrera de vista previa.
+      # Cambiar a "1" SOLO despues de rotar las cuentas demo de Neon.
+      - key: PORTAL_ACCESO_DIRECTO
+        value: "1"
       - key: PORTAL_PREVIEW_PASSWORD
         sync: false
       - key: DATABASE_URL_CATALOGO

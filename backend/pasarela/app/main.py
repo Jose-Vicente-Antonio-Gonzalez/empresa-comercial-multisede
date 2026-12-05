@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hashlib
 import logging
 import os
 import secrets
 import time
 from collections import defaultdict
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -16,14 +18,19 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.autenticacion import buscar_usuario, crear_sesion, leer_sesion, verificar_hash
+from app.autenticacion import buscar_usuario, crear_sesion, leer_sesion, verificar_hash, conectar_identidad
 from app.configuracion import ROOT, SERVICIOS, demo_habilitado
 from app.comunicacion import llamar, salud_servicio
 from app.permisos import menu, puede_leer, puede_escribir, sede_restringida, exigir_sede, NOMBRES, matriz_roles, es_administrador_global
 from app.recorrido import ESCENAS, RUTAS
 from app import usuarios as administracion
 
-app=FastAPI(title='Empresa Comercial | API de acceso central',version='2.0.0',docs_url='/api/docs',openapi_url='/api/openapi.json')
+@asynccontextmanager
+async def ciclo_de_vida(app):
+    comprobar_usuarios_publicos()
+    yield
+
+app=FastAPI(title='Empresa Comercial | API de acceso central',version='2.0.0',docs_url='/api/docs',openapi_url='/api/openapi.json',lifespan=ciclo_de_vida)
 intentos: dict[str,list[float]] = defaultdict(list)
 logger=logging.getLogger(__name__)
 
@@ -40,10 +47,33 @@ async def seguridad_basica(request:Request,call_next):
         resp.headers['Cache-Control']='no-store'
     return resp
 
+def comprobar_usuarios_publicos():
+    """El modo publico de acceso unico falla si queda alguna cuenta con la clave demo.
+
+    Esto se comprueba al iniciar el proceso, antes de que Render lo marque como listo.
+    """
+    if os.getenv('ENTORNO','local') != 'publico' or os.getenv('PORTAL_ACCESO_DIRECTO','0') != '1':
+        return
+    with conectar_identidad() as conn:
+        with conn.cursor() as cur:
+            cur.execute('''SELECT u.nombre_usuario,u.password_hash
+                       FROM identidad.usuarios u
+                       JOIN identidad.empleados e ON e.id_empleado=u.id_empleado
+                       WHERE u.estado='activo' AND e.estado='activo' ''')
+            cuentas=cur.fetchall()
+    if not cuentas:
+        raise RuntimeError('Acceso unico no disponible: Identidad no tiene cuentas activas.')
+    demo=[u['nombre_usuario'] for u in cuentas if verificar_hash('Demo2026!',u['password_hash'])]
+    if demo:
+        raise RuntimeError('Acceso unico BLOQUEADO: aun hay '+str(len(demo))+
+                           ' cuentas activas con la clave demostrativa. Rota las credenciales antes de publicar.')
+
 @app.middleware('http')
 async def proteger_vista_previa(request:Request,call_next):
     """Acceso adicional en cloud; obligatorio si se publican cuentas de DEMO."""
     if os.getenv('ENTORNO','local')!='publico' or request.url.path=='/salud':
+        return await call_next(request)
+    if os.getenv('PORTAL_ACCESO_DIRECTO','0') == '1':
         return await call_next(request)
     clave=os.getenv('PORTAL_PREVIEW_PASSWORD','')
     if not clave:
@@ -83,7 +113,8 @@ def iniciar(datos:Credenciales,request:Request,response:Response):
         raise HTTPException(401,'Usuario o contraseña incorrectos.')
     intentos.pop(origen,None)
     csrf=secrets.token_urlsafe(24)
-    response.set_cookie('empresa_sesion',crear_sesion({'uid':int(u['id_usuario']),'csrf':csrf}),
+    response.set_cookie('empresa_sesion',crear_sesion({'uid':int(u['id_usuario']),'csrf':csrf,
+                       'pwf':hashlib.sha256(u['password_hash'].encode()).hexdigest()[:20]}),
           httponly=True,secure=os.getenv('ENTORNO','local')=='publico',samesite='lax',max_age=28800,path='/')
     return {'autenticado':True,'usuario':u['nombre_usuario']}
 
@@ -94,6 +125,10 @@ def usuario_actual(request:Request)->dict:
     except Exception:raise HTTPException(503,'No se puede validar la sesión en Identidad.')
     if not u or u['estado']!='activo' or u['estado_empleado']!='activo':
         raise HTTPException(401,'La cuenta ya no está activa.')
+    # Un cambio de contrasena invalida sesiones anteriores sin esperar a que caduquen.
+    pwf=hashlib.sha256(u['password_hash'].encode()).hexdigest()[:20]
+    if not secrets.compare_digest(str(sesion.get('pwf','')),pwf):
+        raise HTTPException(401,'La contrasena fue actualizada. Inicia sesion nuevamente.')
     u['csrf']=sesion.get('csrf')
     return u
 

@@ -26,3 +26,6 @@ BASE_DE_DATOS_NEON_DEFINITIVA/
 **/*.env
 **/.env
 **/MAESTRO_*.xlsx
+
+# Credenciales generadas localmente durante la migracion al login unico
+privado/

@@ -251,3 +251,43 @@ def test_ruta_general_protegida_ante_auditor(entorno):
     payload=cli.get('/api/recorrido').json()
     assert [r['id'] for r in payload['rutas']]==['auditor']
     assert payload['pasos']==[]
+
+
+def test_login_unico_sin_ventana_preview(entorno,monkeypatch):
+    cli,_=entorno
+    monkeypatch.setenv('ENTORNO','publico')
+    monkeypatch.setenv('PORTAL_ACCESO_DIRECTO','1')
+    monkeypatch.setenv('PORTAL_PREVIEW_PASSWORD','password_de_prueba_123456789')
+    r=cli.get('/api/configuracion-publica')
+    assert r.status_code==200
+    assert 'WWW-Authenticate' not in r.headers
+    assert cli.get('/api/sesion/actual').status_code==401
+
+
+def test_bloquear_acceso_directo_con_claves_demo(monkeypatch):
+    from app import main as mod
+    monkeypatch.setenv('ENTORNO','publico')
+    monkeypatch.setenv('PORTAL_ACCESO_DIRECTO','1')
+    class Cursor:
+        def __enter__(self):return self
+        def __exit__(self,*a):pass
+        def execute(self,sql):pass
+        def fetchall(self):return [{'nombre_usuario':'admin','password_hash':HASH}]
+    class Conn:
+        def __enter__(self):return self
+        def __exit__(self,*a):pass
+        def cursor(self):return Cursor()
+    monkeypatch.setattr(mod,'conectar_identidad',lambda:Conn())
+    with pytest.raises(RuntimeError,match='clave demostrativa'):
+        mod.comprobar_usuarios_publicos()
+
+
+def test_no_crear_cuentas_publicas_con_clave_demo(monkeypatch):
+    from app.usuarios import CuentaNueva,registrar_cuenta
+    from fastapi import HTTPException
+    monkeypatch.setenv('ENTORNO','publico')
+    u=USUARIOS['admin']
+    datos=CuentaNueva(nombre_usuario='nuevo',clave='Demo2026!',rol='vendedor',id_sede=1,
+                       nombre_completo='Cuenta Prueba',num_documento='002001',cargo='Vendedor')
+    with pytest.raises(HTTPException) as e:registrar_cuenta(u,datos)
+    assert e.value.status_code==422

@@ -1,5 +1,6 @@
 """Administración web de usuarios sobre la BD Identidad; no crea roles PostgreSQL."""
 from __future__ import annotations
+import os
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -28,6 +29,12 @@ class CambiarRol(BaseModel):
 class CambiarClave(BaseModel):
     clave:str=Field(min_length=6,max_length=128)
 
+
+def _clave_admisible(clave:str)->None:
+    if os.getenv('ENTORNO','local')=='publico':
+        if len(clave)<14 or clave=='Demo2026!':
+            raise HTTPException(422,'En el sitio publicado, usa una contraseña de 14 caracteres o más, distinta de la clave demo.')
+
 # La dependencia es inyectada en main para evitar dependencias circulares.
 usuario_actual=None
 exigir_csrf=None
@@ -52,6 +59,7 @@ def lista_cuentas(u):
 
 def registrar_cuenta(u,datos:CuentaNueva):
     _admin(u)
+    _clave_admisible(datos.clave)
     if datos.rol!='administrador' and datos.nombre_usuario.startswith('admin_sede_'):
         raise HTTPException(422,'El usuario admin_sede_N debe tener perfil administrador.')
     if datos.nombre_usuario.startswith('admin_sede_') and datos.nombre_usuario != f'admin_sede_{datos.id_sede}':
@@ -107,6 +115,7 @@ def modificar_rol(u,uid,datos):
 
 def modificar_clave(u,uid,datos):
     _admin(u)
+    _clave_admisible(datos.clave)
     with conectar_identidad() as c:
         with c.cursor() as q:
             q.execute('UPDATE identidad.usuarios SET password_hash=%s WHERE id_usuario=%s RETURNING id_usuario',
