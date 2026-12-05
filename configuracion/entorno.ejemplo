@@ -1,0 +1,28 @@
+# Copia como .env en la RAIZ del proyecto. Solo este archivo se configura.
+# Neon: selecciona cada base, rol de aplicacion y URL con sslmode=require.
+DATABASE_URL_CATALOGO=postgresql://usr_catalogo_app:CLAVE@TU_HOST/bd_catalogo?sslmode=require
+DATABASE_URL_IDENTIDAD=postgresql://usr_identidad_app:CLAVE@TU_HOST/bd_identidad?sslmode=require
+DATABASE_URL_COMPRAS=postgresql://usr_compras_app:CLAVE@TU_HOST/bd_compras?sslmode=require
+DATABASE_URL_INVENTARIOS=postgresql://usr_inventarios_app:CLAVE@TU_HOST/bd_inventarios?sslmode=require
+DATABASE_URL_VENTAS=postgresql://usr_ventas_app:CLAVE@TU_HOST/bd_ventas?sslmode=require
+DATABASE_URL_REPORTES=postgresql://usr_reportes_app:CLAVE@TU_HOST/bd_reportes?sslmode=require
+# Opcional para crear eventos de auditoria: cuenta usr_auditor_app en bd_identidad.
+DATABASE_URL_AUDITOR_IDENTIDAD=postgresql://usr_auditor_app:CLAVE@TU_HOST/bd_identidad?sslmode=require
+
+# Claves internas de las seis API (solo ejemplo local, cambia para Internet).
+CLAVE_CATALOGO=EJEMPLO_CLAVE_CATALOGO
+CLAVE_IDENTIDAD=EJEMPLO_CLAVE_IDENTIDAD
+CLAVE_COMPRAS=EJEMPLO_CLAVE_COMPRAS
+CLAVE_INVENTARIOS=EJEMPLO_CLAVE_INVENTARIOS
+CLAVE_VENTAS=EJEMPLO_CLAVE_VENTAS
+CLAVE_REPORTES=EJEMPLO_CLAVE_REPORTES
+CLAVE_AUDITOR=EJEMPLO_CLAVE_AUDITOR
+
+# La clave de sesión no es una contraseña web ni una clave de PostgreSQL.
+PORTAL_SESSION_SECRET=REEMPLAZA_CON_CADENA_ALEATORIA_DE_32_CARACTERES
+ENTORNO=local
+MODO_DEMO=1
+ACTIVAR_SET_ROLE_POSTGRES=0
+
+# Vista previa remota: configure clave fuera del repositorio en Render.
+# PORTAL_PREVIEW_PASSWORD=

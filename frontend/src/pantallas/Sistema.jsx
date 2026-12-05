@@ -1,0 +1,12 @@
+import React,{useEffect,useState} from 'react'
+import {Activity,Database,RefreshCcw,Server,ShieldCheck,AlertCircle,CheckCircle2} from 'lucide-react'
+import {api} from '../lib/api'
+export default function Sistema({notificar}){
+ const [servicios,setServicios]=useState([]);const [cargando,setCargando]=useState(false)
+ async function cargar(){setCargando(true);try{const d=await api('/api/sistema/estado');setServicios(d.servicios)}catch(e){notificar(e.message,true)}finally{setCargando(false)}}
+ useEffect(()=>{cargar()},[])
+ const ok=servicios.filter(s=>s.estado==='activo').length
+ return <div className="screen-content"><div className="page-heading"><div><div className="eyebrow">MONITOREO DE SERVICIOS</div><h1>Estado del sistema</h1><p>Comprueba qué aplicaciones responden. Los seis servicios tienen su propia base de datos en Neon.</p></div><button className="btn light" onClick={cargar}><RefreshCcw size={17} className={cargando?'spin':''}/> Actualizar</button></div>
+ <div className="stats-grid"><div className="metric-card"><div className="metric-icon green"><Activity size={22}/></div><div><small>Servicios operativos</small><strong>{ok} <span>/ 6</span></strong><p>Responden por HTTP</p></div></div><div className="metric-card"><div className="metric-icon blue"><Database size={22}/></div><div><small>Bases de datos</small><strong>06</strong><p>PostgreSQL Neon</p></div></div><div className="metric-card"><div className="metric-icon amber"><ShieldCheck size={22}/></div><div><small>Acceso</small><strong>Controlado</strong><p>Sesión y permisos web</p></div></div></div>
+ <div className="workspace"><div className="workspace-body"><div className="workspace-intro"><div><h2>Microservicios</h2><p>Disponibilidad HTTP observada desde la Pasarela.</p></div></div><div className="service-health-grid">{servicios.map(s=><div key={s.servicio} className="health-card"><div className="health-card-icon"><Server size={21}/></div><div><strong>{s.servicio[0].toUpperCase()+s.servicio.slice(1)}</strong><small>Base: bd_{s.servicio}</small></div><span className={'state-tag '+(s.estado==='activo'?'ok':'warn')}>{s.estado==='activo'?<CheckCircle2 size={14}/>:<AlertCircle size={14}/>} {s.estado}</span></div>)}</div><div className="form-guide"><AlertCircle size={17}/> Un estado activo únicamente confirma que el proceso HTTP respondió. Las operaciones y la conexión a Neon se verifican con pruebas funcionales.</div></div></div></div>
+}

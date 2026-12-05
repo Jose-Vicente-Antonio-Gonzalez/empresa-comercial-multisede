@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: empresa-comercial-web
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: ENTORNO
+        value: publico
+      - key: MODO_DEMO
+        value: "0"
+      - key: ACTIVAR_SET_ROLE_POSTGRES
+        value: "0"
+      - key: PORTAL_SESSION_SECRET
+        generateValue: true
+      - key: PORTAL_PREVIEW_PASSWORD
+        sync: false
+      - key: DATABASE_URL_CATALOGO
+        sync: false
+      - key: DATABASE_URL_IDENTIDAD
+        sync: false
+      - key: DATABASE_URL_COMPRAS
+        sync: false
+      - key: DATABASE_URL_INVENTARIOS
+        sync: false
+      - key: DATABASE_URL_VENTAS
+        sync: false
+      - key: DATABASE_URL_REPORTES
+        sync: false
+      - key: DATABASE_URL_AUDITOR_IDENTIDAD
+        sync: false
+      - key: CLAVE_CATALOGO
+        sync: false
+      - key: CLAVE_IDENTIDAD
+        sync: false
+      - key: CLAVE_COMPRAS
+        sync: false
+      - key: CLAVE_INVENTARIOS
+        sync: false
+      - key: CLAVE_VENTAS
+        sync: false
+      - key: CLAVE_REPORTES
+        sync: false
+      - key: CLAVE_AUDITOR
+        sync: false
