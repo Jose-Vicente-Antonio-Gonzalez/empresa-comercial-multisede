@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from app.autenticacion import buscar_usuario, crear_sesion, leer_sesion, verificar_hash, conectar_identidad
 from app.configuracion import ROOT, SERVICIOS, demo_habilitado
 from app.comunicacion import llamar, salud_servicio
-from app.permisos import menu, puede_leer, puede_escribir, sede_restringida, exigir_sede, NOMBRES, matriz_roles, es_administrador_global
+from app.permisos import menu, puede_leer, puede_escribir, sede_restringida, exigir_sede, NOMBRES, matriz_roles, es_administrador_global, puede_administrar
 from app.recorrido import ESCENAS, RUTAS
 from app import usuarios as administracion
 
@@ -141,7 +141,7 @@ def perfil(u:dict=Depends(usuario_actual)):
     return {'usuario':u['nombre_usuario'],'nombre':u['nombre_completo'],'rol':u['rol'],
       'rol_visible':('Administrador de sede' if str(u['nombre_usuario']).startswith('admin_sede_') else NOMBRES.get(u['rol'],u['rol'])),
       'sede':u['id_sede'],'sede_limitada':sede_restringida(u),'id_empleado':u['id_empleado'],
-      'es_admin_global':es_administrador_global(u),'csrf':u['csrf'],'menu':menu(u),'modo_demo':demo_habilitado()}
+      'es_admin_global':es_administrador_global(u),'solo_lectura':u['rol']=='administrador_lector','csrf':u['csrf'],'menu':menu(u),'modo_demo':demo_habilitado()}
 
 @app.post('/api/sesion/cerrar',tags=['Sesión'])
 def cerrar(request:Request,response:Response,u:dict=Depends(usuario_actual)):
@@ -262,8 +262,8 @@ class AltaSedePreparacion(BaseModel):
 @app.post('/api/administracion/sedes/preparar',tags=['Administración'])
 async def preparar_sede(datos:AltaSedePreparacion,request:Request,u:dict=Depends(usuario_actual)):
     """Alta preliminar SIN particionar otros servicios; nunca activa una sede incompleta."""
-    if not es_administrador_global(u):
-        raise HTTPException(403,'Solo un administrador general puede preparar sedes nuevas.')
+    if not puede_administrar(u):
+        raise HTTPException(403,'Solo un administrador con escritura puede preparar sedes nuevas.')
     validar_csrf(request,u)
     sede=await llamar('catalogo','/api/catalogo/sedes',metodo='POST',datos={
         'nombre':datos.nombre.strip(),'ciudad':datos.ciudad.strip(),

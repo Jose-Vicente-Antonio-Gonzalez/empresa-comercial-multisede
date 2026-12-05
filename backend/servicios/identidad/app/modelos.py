@@ -41,7 +41,7 @@ class UsuarioNuevo(BaseModel):
         max_length=255,
         description='Marcador de demostración (no es un sistema de login real)',
     )
-    rol: Literal['administrador', 'gerencia', 'inventario', 'compras', 'vendedor', 'auditor'] = Field(
+    rol: Literal['administrador', 'administrador_lector', 'gerencia', 'inventario', 'compras', 'vendedor', 'auditor'] = Field(
         description='Rol del usuario en el sistema'
     )
     estado: Literal['activo', 'inactivo'] = Field(default='activo', description='Estado inicial del usuario')

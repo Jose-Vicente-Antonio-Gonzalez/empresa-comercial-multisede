@@ -5,14 +5,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.autenticacion import crear_hash, conectar_identidad
-from app.permisos import es_administrador_global
+from app.permisos import es_administrador_global, puede_administrar
 
 router=APIRouter(prefix='/api/administracion',tags=['Administración de usuarios'])
 
 class CuentaNueva(BaseModel):
     nombre_usuario:str=Field(min_length=3,max_length=60,pattern=r'^[a-zA-Z0-9_]+$')
     clave:str=Field(min_length=6,max_length=128)
-    rol:Literal['administrador','gerencia','compras','inventario','vendedor','auditor']
+    rol:Literal['administrador','administrador_lector','gerencia','compras','inventario','vendedor','auditor']
     id_sede:int=Field(ge=1,le=4)
     id_empleado:int|None=Field(default=None,gt=0)
     nombre_completo:str|None=Field(default=None,max_length=120)
@@ -24,7 +24,7 @@ class CambiarEstado(BaseModel):
     estado:Literal['activo','inactivo']
 
 class CambiarRol(BaseModel):
-    rol:Literal['administrador','gerencia','compras','inventario','vendedor','auditor']
+    rol:Literal['administrador','administrador_lector','gerencia','compras','inventario','vendedor','auditor']
 
 class CambiarClave(BaseModel):
     clave:str=Field(min_length=6,max_length=128)
@@ -45,10 +45,10 @@ def configurar_dependencias(obtener_usuario,validar_csrf):
     exigir_csrf=validar_csrf
 
 def _admin(u):
-    if not es_administrador_global(u):raise HTTPException(403,'Solo el administrador general puede gestionar cuentas.')
+    if not puede_administrar(u):raise HTTPException(403,'El acceso de solo lectura no permite gestionar cuentas.')
 
 def lista_cuentas(u):
-    _admin(u)
+    if not es_administrador_global(u):raise HTTPException(403,'Tu perfil no puede consultar las cuentas.')
     with conectar_identidad() as c:
         with c.cursor() as q:
             q.execute('''SELECT u.id_usuario,u.id_empleado,u.nombre_usuario,u.rol,u.estado,

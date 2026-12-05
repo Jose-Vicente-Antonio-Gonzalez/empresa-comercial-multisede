@@ -26,17 +26,23 @@ MODULOS = {
      ('vista_devoluciones_por_producto','Devoluciones por producto'),('vista_reporte_corporativo','Reporte corporativo')]},
     'registros': {}},
 }
-NOMBRES = {'administrador':'Administrador general','gerencia':'Gerencia','compras':'Responsable de compras',
+NOMBRES = {'administrador':'Administrador general','administrador_lector':'Administrador (solo lectura)','gerencia':'Gerencia','compras':'Responsable de compras',
            'inventario':'Responsable de inventarios','vendedor':'Vendedor de sede','auditor':'Auditor'}
 LECTURA = {
- 'administrador':set(MODULOS),'gerencia':{'catalogo','compras','inventarios','ventas','reportes'},
+ 'administrador':set(MODULOS),'administrador_lector':set(MODULOS),'gerencia':{'catalogo','compras','inventarios','ventas','reportes'},
  'compras':{'catalogo','compras','inventarios'},'inventario':{'catalogo','compras','inventarios'},
  'vendedor':{'catalogo','ventas','inventarios'},'auditor':{'catalogo','identidad','compras','inventarios','ventas','reportes'}
 }
 ESCRITURA = {'administrador':{'catalogo','identidad','compras','inventarios','ventas'},
+ 'administrador_lector':set(),
  'gerencia':set(),'compras':{'compras'},'inventario':{'inventarios'},'vendedor':{'ventas'},'auditor':{'identidad'}}
 
 def es_administrador_global(user:dict) -> bool:
+ """Permite VER toda la administracion. No habilita escrituras."""
+ return user['rol'] in {'administrador','administrador_lector'} and not str(user['nombre_usuario']).startswith('admin_sede_')
+
+def puede_administrar(user:dict) -> bool:
+ """Exclusivo para operaciones administrativas que modifican datos."""
  return user['rol']=='administrador' and not str(user['nombre_usuario']).startswith('admin_sede_')
 
 def sede_restringida(user:dict) -> int|None:

@@ -13,11 +13,11 @@ from app.permisos import menu,puede_leer,puede_escribir,sede_restringida
 HASH=crear_hash('Demo2026!')
 
 def registro(username,rol,sede=1):
-    return {'id_usuario': {'admin':6,'gerencia':7,'vendedor_norte':1,'compras':9,'inventarios':8,'auditor':5}.get(username,20),
+    return {'id_usuario': {'admin':6,'gerencia':7,'vendedor_norte':1,'compras':9,'inventarios':8,'auditor':5,'gerente1':25}.get(username,20),
             'nombre_usuario':username,'rol':rol,'id_sede':sede,'id_empleado':sede,
             'nombre_completo':'Persona de prueba','estado':'activo','estado_empleado':'activo','password_hash':HASH}
 
-USUARIOS={x['nombre_usuario']:x for x in [registro('admin','administrador'),registro('gerencia','gerencia',3),registro('vendedor_norte','vendedor',1),registro('compras','compras'),registro('inventarios','inventario',4),registro('auditor','auditor')]}
+USUARIOS={x['nombre_usuario']:x for x in [registro('admin','administrador'),registro('gerencia','gerencia',3),registro('vendedor_norte','vendedor',1),registro('compras','compras'),registro('inventarios','inventario',4),registro('auditor','auditor'),registro('gerente1','administrador_lector')]}
 
 @pytest.fixture
 def entorno(monkeypatch):
@@ -291,3 +291,65 @@ def test_no_crear_cuentas_publicas_con_clave_demo(monkeypatch):
                        nombre_completo='Cuenta Prueba',num_documento='002001',cargo='Vendedor')
     with pytest.raises(HTTPException) as e:registrar_cuenta(u,datos)
     assert e.value.status_code==422
+
+
+def test_administrador_lector_menu_total_pero_sin_escritura(entorno):
+    cli,_=entorno
+    entrar(cli,'gerente1')
+    perfil=cli.get('/api/sesion/actual').json()
+    assert perfil['rol']=='administrador_lector'
+    assert perfil['es_admin_global'] is True
+    assert perfil['solo_lectura'] is True
+    assert len(perfil['menu'])==6
+    assert all(not item['registros'] for item in perfil['menu'])
+    assert cli.get('/api/datos/identidad/usuarios').status_code==200
+    assert cli.get('/api/datos/reportes/vista_reporte_corporativo').status_code==200
+
+
+def test_administrador_lector_rechaza_post_en_todos_los_modulos(entorno):
+    cli,mock=entorno
+    token=entrar(cli,'gerente1')
+    mock.reset_mock()
+    for servicio,recurso in [('catalogo','productos'),('identidad','empleados'),
+                              ('identidad','auditoria'),('compras','ordenes'),
+                              ('inventarios','existencias'),('ventas','pedidos')]:
+        r=cli.post(f'/api/operaciones/{servicio}/{recurso}',
+                   json={},headers={'X-CSRF-Token':token})
+        assert r.status_code==403,(servicio,recurso,r.text)
+    assert mock.await_count==0
+
+
+def test_administrador_lector_ve_usuarios_pero_no_puede_modificarlos(entorno,monkeypatch):
+    cli,_=entorno
+    token=entrar(cli,'gerente1')
+    from app.usuarios import lista_cuentas
+    from fastapi import HTTPException
+    # La comprobacion de acceso al listado se hace antes de cualquier consulta SQL.
+    assert mod.es_administrador_global(USUARIOS['gerente1']) is True
+    assert mod.puede_administrar(USUARIOS['gerente1']) is False
+    # Simulamos la base solo para el GET; las escrituras deben ser rechazadas por el servidor.
+    monkeypatch.setattr(mod.administracion,'conectar_identidad',lambda: _ConexionListaFake())
+    r=cli.get('/api/administracion/usuarios')
+    assert r.status_code==200 and r.json()[0]['nombre_usuario']=='gerente1'
+    for metodo,ruta,datos in [
+      ('post','/api/administracion/usuarios',{'nombre_usuario':'ataque','clave':'MuySegura45678!','rol':'vendedor','id_sede':1}),
+      ('patch','/api/administracion/usuarios/6/estado',{'estado':'inactivo'}),
+      ('patch','/api/administracion/usuarios/6/rol',{'rol':'administrador'}),
+      ('patch','/api/administracion/usuarios/6/clave',{'clave':'MuySegura45678!'})]:
+      respuesta=getattr(cli,metodo)(ruta,json=datos,headers={'X-CSRF-Token':token})
+      assert respuesta.status_code==403,(ruta,respuesta.text)
+    r=cli.post('/api/administracion/sedes/preparar',headers={'X-CSRF-Token':token},json={
+       'nombre':'Sede Nueva','ciudad':'Bogota','direccion':'Calle 5 No 10','almacen':'Bodega'
+    })
+    assert r.status_code==403,r.text
+
+
+class _ConexionListaFake:
+    def __enter__(self):return self
+    def __exit__(self,*a):pass
+    def cursor(self):return self
+    def execute(self,*a):pass
+    def fetchall(self):return [{'id_usuario':25,'id_empleado':25,'nombre_usuario':'gerente1',
+                                 'rol':'administrador_lector','estado':'activo',
+                                 'nombre_completo':'Gerente de consulta 1','id_sede':1,
+                                 'cargo':'Administrador solo lectura','correo':None}]

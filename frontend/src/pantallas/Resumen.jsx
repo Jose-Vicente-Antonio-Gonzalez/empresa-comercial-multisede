@@ -5,6 +5,7 @@ const prioridades={
  vendedor:{nombre:'Atender clientes y cobrar pedidos',descripcion:'Consulta los pedidos de tu sede, registra ventas y cobra saldos sin buscar números manualmente.',modulo:'ventas',recurso:'pagos',tipo:'registros'},
  compras:{nombre:'Coordinar el abastecimiento',descripcion:'Revisa órdenes y registra las recepciones de productos de tu proveedor.',modulo:'compras',recurso:'ordenes',tipo:'consultas'},
  inventario:{nombre:'Revisar existencias y faltantes',descripcion:'Compara el inventario disponible con el mínimo necesario en cada almacén.',modulo:'inventarios',recurso:'alertas',tipo:'consultas'},
+ administrador_lector:{nombre:'Consultar toda la empresa sin modificar datos',descripcion:'Accede a todos los modulos y al directorio de usuarios con permisos de solo lectura.',modulo:'usuarios',recurso:null,tipo:'consultas'},
  gerencia:{nombre:'Entender lo que ocurre en la empresa',descripcion:'Consulta los indicadores consolidados, sin alterar los registros operativos.',modulo:'reportes',recurso:'vista_reporte_corporativo',tipo:'consultas'},
  auditor:{nombre:'Revisar movimientos y controles',descripcion:'Inspecciona los registros permitidos y comprueba la trazabilidad del sistema.',modulo:'identidad',recurso:'auditoria',tipo:'consultas'},
  administrador:{nombre:'Organizar la operación',descripcion:'Gestiona usuarios, sedes y permisos; después consulta los módulos que necesites.',modulo:'usuarios',recurso:null,tipo:'consultas'},
