@@ -12,7 +12,7 @@ services:
       - key: ENTORNO
         value: publico
       - key: MODO_DEMO
-        value: "0"
+        value: "1"
       - key: ACTIVAR_SET_ROLE_POSTGRES
         value: "0"
       - key: PORTAL_SESSION_SECRET
